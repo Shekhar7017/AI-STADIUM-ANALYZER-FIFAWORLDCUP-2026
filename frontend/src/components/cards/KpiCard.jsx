@@ -18,15 +18,15 @@ export default function KpiCard({ label, value, unit, hint, icon: Icon, tone = "
       className="glass rounded-lg p-4 border border-white/5 hover:border-white/10 transition-colors"
     >
       <div className="flex items-center justify-between">
-        <div className="text-[10px] uppercase tracking-[0.2em] text-zinc-500 font-semibold">{label}</div>
+        <div className="text-[9px] sm:text-[10px] uppercase tracking-[0.12em] leading-tight break-words text-zinc-500 font-semibold max-w-[70%]">{label}</div>
         {Icon && (
           <div className={`w-7 h-7 rounded-md flex items-center justify-center border ${tones[tone]}`}>
             <Icon className="w-3.5 h-3.5" />
           </div>
         )}
       </div>
-      <div className="mt-3 flex items-baseline gap-1.5">
-        <div className="font-mono-num text-3xl font-semibold text-white">{value}</div>
+      <div className="mt-3 flex felx-wrap items-baseline gap-1.5">
+        <div className="font-mono-num text-[1.55rem] sm:text-3xl font-semibold text-white break-word leading-tight">{value}</div>
         {unit && <div className="text-xs text-zinc-500">{unit}</div>}
       </div>
       {hint && <div className="mt-1 text-xs text-zinc-500">{hint}</div>}

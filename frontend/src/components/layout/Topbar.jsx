@@ -26,7 +26,7 @@ export default function Topbar({ onOpenSidebar }) {
         <span className="hidden lg:inline text-[10px] px-1.5 py-0.5 bg-white/5 rounded border border-white/10 text-zinc-500">⌘K</span>
       </div>
       <div className="flex-1 md:hidden" />
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 sm:gap-2 flex-shrink-0">
         <div className="hidden sm:flex items-center gap-1 rounded-md bg-white/5 px-2 py-1.5" data-testid="language-selector">
           <Globe2 className="w-4 h-4 text-zinc-400" />
           <select
@@ -43,13 +43,13 @@ export default function Topbar({ onOpenSidebar }) {
           onClick={() => setHighContrast(!highContrast)}
           aria-pressed={highContrast}
           aria-label="Toggle high contrast"
-          className={`p-2 rounded-md ${highContrast ? "bg-blue-500/20 text-blue-300" : "bg-white/5 text-zinc-400 hover:text-white"}`}
+          className={`p-1.5 sm:p-2 rounded-md ${highContrast ? "bg-blue-500/20 text-blue-300" : "bg-white/5 text-zinc-400 hover:text-white"}`}
         >
           <Contrast className="w-4 h-4" />
         </button>
         <button
           data-testid="notifications-btn"
-          className="p-2 rounded-md bg-white/5 text-zinc-400 hover:text-white relative"
+          className="p-1.5 sm:p-2 rounded-md bg-white/5 text-zinc-400 hover:text-white relative"
           aria-label="Notifications"
         >
           <Bell className="w-4 h-4" />
