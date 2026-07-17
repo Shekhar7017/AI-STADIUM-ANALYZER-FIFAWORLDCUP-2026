@@ -1,0 +1,29 @@
+{
+  "summary": "Backend-only smoke test for StadiumAI FIFA World Cup 2026 platform. Verified all 18 requested endpoints via public preview URL. All returned expected structures/status 200, including Gemini-powered incident classification, SSE chat streaming, and translation.",
+  "tested_scope": ["backend", "integration"],
+  "passed": [
+    "GET /api/health => 200, ai:true, status:ok",
+    "GET /api/dashboard/kpis?role=organizer => attendance, transport_ontime, active_alerts, carbon_score, ai_status, live_match all present",
+    "GET /api/dashboard/attendance-series => exactly 13 series points",
+    "GET /api/dashboard/activity => feed items array with actor/action/level/time",
+    "GET /api/crowd/heatmap => zones array with density & risk fields",
+    "GET /api/crowd/forecast => forecast points each with time & density",
+    "GET /api/transport/options => options with mode/line/eta_min/capacity_pct/status",
+    "GET /api/sustainability/metrics => carbon_kg_today, energy_kwh, solar_kwh, water_liters, waste_recycled_pct, breakdown array all present",
+    "GET /api/incidents => auto-seeded incidents each with ai_recommendation from Gemini",
+    "POST /api/incidents => created incident with AI-generated category=crowd and ai_recommendation from Gemini (~3s latency, acceptable)",
+    "PATCH /api/incidents/{id}?status=resolved => {ok:true}",
+    "GET /api/volunteers/tasks => tasks array with title/zone/priority/ai_tip",
+    "GET /api/matches => 3 matches (Argentina/France SF, Brazil/Germany SF, Final)",
+    "GET /api/announcements => announcements items",
+    "GET /api/ai/suggestions?role=fan => 4 fan-relevant suggestions",
+    "POST /api/ai/chat/stream => valid SSE stream with data: {delta} lines terminated by data: {done:true, full:...}",
+    "GET /api/ai/chat/history?session_id=... => persisted user + assistant messages returned in order",
+    "POST /api/ai/translate => 'Welcome to the stadium' -> 'Bienvenidos al estadio' via Gemini"
+  ],
+  "failed": [],
+  "action_items": [],
+  "success_rate": {"backend": "100% (18/18)", "frontend": "not tested (backend-only request)"},
+  "retest_needed": false,
+  "full_testing_deferred": true
+}

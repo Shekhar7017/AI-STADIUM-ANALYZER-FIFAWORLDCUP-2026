@@ -1,0 +1,39 @@
+{
+  "summary": "Post-refactor regression + new /api/ai/recap coverage for StadiumAI FIFA WC 2026 backend. Wrote pytest suite (/app/backend/tests/backend_test.py) exercising all 8 dashboard/regression endpoints, incidents create/list/patch (validating refactored _rule_classify + _gemini_recommendation still produce category='crowd' and non-empty Gemini recommendation), SSE chat stream + history persistence, translate, and 3 recap variants (English, Spanish, minimal defaults). 16/16 tests passed against public preview URL in 16.5s.",
+  "tested_scope": ["backend"],
+  "passed": [
+    "GET /api/health",
+    "GET /api/dashboard/kpis (organizer role - all 6 keys present)",
+    "GET /api/dashboard/attendance-series (non-empty series)",
+    "GET /api/dashboard/activity",
+    "GET /api/crowd/heatmap (zones with density+risk)",
+    "GET /api/crowd/forecast (points with time+density)",
+    "GET /api/transport/options (mode/eta_min/capacity_pct/status)",
+    "GET /api/sustainability/metrics (all 6 keys + breakdown)",
+    "GET /api/incidents (auto-seeded, ai_recommendation strings present)",
+    "POST /api/incidents (refactored _rule_classify => category='crowd', _gemini_recommendation => non-empty string)",
+    "PATCH /api/incidents/{id}?status=resolved",
+    "POST /api/ai/chat/stream (SSE deltas + done event) & GET /api/ai/chat/history persists user+assistant",
+    "POST /api/ai/translate (English -> Spanish via Gemini)",
+    "POST /api/ai/recap (English, Argentina vs France) - valid JSON with title/recap/moment/sentiment(0-100)/hashtags[]/_meta{home,away,score,stadium,stage}",
+    "POST /api/ai/recap (Spanish, language=es, Brazil vs Germany) - valid JSON with all required keys",
+    "POST /api/ai/recap (minimal payload) - defaults stadium=MetLife Stadium, stage=Semi-Final applied"
+  ],
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/backend/tests/backend_test.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "server.py is 566 lines - approaching the 700-line split threshold; consider modularising routers (incidents, ai, dashboard, crowd, transport, sustainability) into separate files.",
+    "/api/ai/recap fence-strip logic only handles a leading ``` and optional 'json' prefix; a trailing ``` after JSON body would remain and cause json.loads to fail (currently swallowed by fallback canned response). Consider `raw.strip('`').removeprefix('json').strip()` and also stripping trailing fence, or use a regex `re.search(r'\\{.*\\}', raw, re.S)`.",
+    "_rule_classify + _gemini_recommendation extraction looks clean and behavior is preserved (verified via 'Crowd surge near Gate C' => category='crowd').",
+    "_secrets.SystemRandom swap is correctly used for density/heatmap/forecast randomness."
+  ],
+  "updated_files": ["/app/backend/tests/backend_test.py", "/app/test_reports/iteration_2.json"],
+  "success_rate": {"backend": "100% (16/16)", "frontend": "not tested (backend-only request)"},
+  "test_credentials": "none required; EMERGENT_LLM_KEY already in /app/backend/.env",
+  "seed_data_creation": "none (incidents endpoint auto-seeds on GET; one test incident 'Crowd surge near Gate C' created and resolved during test run)",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Backend regression suite lives at /app/backend/tests/backend_test.py and covers all 11 endpoints requested + 3 recap variants. Public URL sourced from REACT_APP_BACKEND_URL. Recap endpoint has canned fallback if Gemini returns non-JSON - tests validate shape either way. If Gemini rate-limits, translate + chat + recap could return generic strings; current run had no such issues (~16s total)."
+}
