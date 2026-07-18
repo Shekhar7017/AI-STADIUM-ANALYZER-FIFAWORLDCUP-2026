@@ -87,7 +87,7 @@ export default function TransportMap({ stadium, hubs, selectedId, onSelect }) {
           defaultCenter={stadium}
           defaultZoom={13}
           mapId={MAP_ID}
-          styles={DARK_STYLES}
+          
           disableDefaultUI={true}
           zoomControl={true}
           gestureHandling="greedy"

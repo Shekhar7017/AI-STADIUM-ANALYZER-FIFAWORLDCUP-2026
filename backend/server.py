@@ -335,28 +335,32 @@ async def _gemini_recommendation(zone: str, title: str, description: str, severi
 @api.post("/incidents", response_model=Incident)
 async def create_incident(body: IncidentIn):
     category, severity = _rule_classify(body.title, body.description, body.severity or "medium")
-    recommendation = await _gemini_recommendation(body.zone, body.title, body.description, severity, category)
+    try:
+        recommendation = await _gemini_recommendation(body.zone, body.title, body.description, severity, category)
+    except Exception:
+        logger.exception("Incident recommendation failed")
+        recommendation = ("Recommendation is temporarily unavailable" "Please follow standard stadium safety procedures")
     inc = Incident(
         title=body.title, description=body.description, zone=body.zone,
         severity=severity, category=category, ai_recommendation=recommendation,
     )
-    await db.incidents.insert_one(inc.model_dump())
+    try:
+        await db.incidents.insert_one(inc.model_dump())
+    except Exception:
+        logger.exception("Failed to save incident")
+        raise HTTPException(
+            status_code=503,
+            datail="Unable to save incident at the moment. Please try again."
+        )
     return inc
 
 
 @api.get("/incidents", response_model=List[Incident])
 async def list_incidents():
     docs = await db.incidents.find({}, {"_id": 0}).sort("created_at", -1).to_list(50)
-    if not docs:
-        # seed a few
-        seeds = [
-            IncidentIn(title="Medical assistance", description="Fan reports chest discomfort at Section 214", zone="Lower Bowl"),
-            IncidentIn(title="Crowd surge risk", description="High density building up at Concourse E", zone="East Concourse"),
-            IncidentIn(title="Spill on floor", description="Water spill near food court entrance", zone="Food Court North"),
-        ]
-        for s in seeds:
-            await create_incident(s)
-        docs = await db.incidents.find({}, {"_id": 0}).sort("created_at", -1).to_list(50)
+    @api.get("/incidents", response_model=List[Incident])
+    async def list_incidents():
+        docs = await db.incidents.find({}, {"id": 0}).sort("created_at", -1).to_list(50)
     return docs
 
 
@@ -412,8 +416,15 @@ async def translate(body: TranslateRequest):
         session_id=f"translate-{uuid.uuid4()}",
         system_message="You are a professional translator. Reply with ONLY the translated text, no preface.",
     ).with_model(GEMINI_PROVIDER, GEMINI_MODEL)
-    out = await chat.send_message(UserMessage(text=f"Translate to {body.target_language}:\n\n{body.text}"))
-    return {"translation": out.strip()}
+    try:
+        out = await chat.send_message(UserMessage(text=f"Translate to {body.target_language}:\n\n{body.text}"))
+        return {"translation": out.strip(), "provider":"gemini","success": True}
+
+    except Exception as e:
+        logger.exception("Translation failed")
+        return { "translation": body.text, "provider":"fallback", "success":False, "message":"Translation service temporarily unavailable."}
+
+    
 
 
 # ---------- AI: SUGGESTIONS ----------
@@ -456,7 +467,10 @@ async def _stream_chat(req: ChatRequest) -> AsyncGenerator[str, None]:
 
     # persist user msg
     user_doc = ChatMessage(session_id=req.session_id, role="user", content=req.message).model_dump()
-    await db.chat_messages.insert_one(user_doc)
+    try:
+        await db.chat_messages.insert_one(user_doc)
+    except Exception:
+        logger.exception("Failed to save user message")
 
     if not EMERGENT_LLM_KEY:
         text = "AI temporarily offline. Please try again later."
@@ -484,10 +498,15 @@ async def _stream_chat(req: ChatRequest) -> AsyncGenerator[str, None]:
                 break
     except Exception as e:  # noqa: BLE001
         logging.getLogger(__name__).error("stream err: %s", e)
-        yield f"data: {json.dumps({'delta': f'[error] {str(e)}'})}\n\n"
+        logger.exception("Streaming AI faile")    
+        yield f"data: {json.dumps({'delta': 'AI Service temporarily unavailable'})}\n\n"
 
     final = "".join(full).strip() or "(no response)"
-    await db.chat_messages.insert_one(ChatMessage(session_id=req.session_id, role="assistant", content=final).model_dump())
+    try:
+        await db.chat_messages.insert_one(ChatMessage(session_id=req.session_id, role="assistant", content=final).model_dump())
+    except Exception:
+        logger.exception("Failed to save assistant message")
+    
     yield f"data: {json.dumps({'done': True, 'full': final})}\n\n"
 
 
@@ -554,6 +573,8 @@ async def ai_match_recap(body: RecapRequest):
                 raw = raw[:-3].rstrip()
         try:
             data = json.loads(raw)
+            data["provider"] = "gemini"
+            data["success"] = True
         except json.JSONDecodeError:
             import re
             m = re.search(r"\{.*\}", raw, re.S)
@@ -568,6 +589,8 @@ async def ai_match_recap(body: RecapRequest):
             "moment": "Stoppage-time strike sent the crowd into rapture.",
             "sentiment": 88,
             "hashtags": ["#FIFAWC2026", f"#{body.home.replace(' ','')}", f"#{body.away.replace(' ','')}", "#StadiumAI"],
+            "provider":"fallback",
+            "success":False,
         }
     data["_meta"] = {"home": body.home, "away": body.away, "score": body.score, "stadium": body.stadium, "stage": body.stage}
     return data
@@ -587,6 +610,39 @@ app.add_middleware(
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(name)s - %(levelname)s - %(message)s")
 logger = logging.getLogger(__name__)
+
+@app.on_event("startup")
+async def seed_initial_data():
+    try:
+        count = await db.incidents.count_documents({})
+
+        if count == 0:
+            seeds = [
+                IncidentIn(
+                    title="Medical assistance",
+                    description="Fan reports chest discomfort at Section 214",
+                    zone="Lower Bowl",
+                ),
+                IncidentIn(
+                    title="Crowd surge risk",
+                    description="High density building up at Concourse E",
+                    zone="East Concourse",
+                ),
+                IncidentIn(
+                    title="Spill on floor",
+                    description="Water spill near food court entrance",
+                    zone="Food Court North",
+                ),
+            ]
+
+            for s in seeds:
+                await create_incident(s)
+
+            logger.info("Initial incidents seeded.")
+
+    except Exception as e:
+        logger.warning(f"Startup seed failed: {e}")
+
 
 
 @app.on_event("shutdown")

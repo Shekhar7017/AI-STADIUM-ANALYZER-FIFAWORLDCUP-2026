@@ -43,7 +43,7 @@ export default function Sustainability() {
         <div className="lg:col-span-7 glass rounded-lg p-4">
           <div className="text-[10px] uppercase tracking-widest text-zinc-500">Carbon breakdown by category</div>
           <div className="h-64 mt-3">
-            <ResponsiveContainer>
+            <ResponsiveContainer width="100%" height="100%">
               <BarChart data={data?.breakdown || []}>
                 <CartesianGrid stroke="#272733" strokeDasharray="3 3" vertical={false} />
                 <XAxis dataKey="name" stroke="#71717a" fontSize={11} />
